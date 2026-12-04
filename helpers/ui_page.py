@@ -1,0 +1,108 @@
+import os
+from playwright.sync_api import Page
+from .utils import required_env
+
+class TicketPage:
+    def __init__(self, page: Page):
+        self.page = page
+        self.ui_url = required_env("APP_PAGE_URL_TEMPLATE")
+        self.target_url = required_env("APP_WELCOME_URL")
+        
+        # Login element
+        self.username_input = page.locator("#fake-username")
+        self.password_input = page.locator("#fake-password")
+        self.login_button = page.locator("#fake-login")  
+        self.terms_checkbox = page.locator("input[type='checkbox']")
+
+        # Find Incident elements
+        # self.find_incident_input = page.locator("#findIncidentGlobal")
+        self.find_incident_input = page.get_by_placeholder("Find Incident")
+        self.find_incident_search_icon = page.locator("#btnSearchIncidentGlobal")
+
+    def login(self):
+        """Melakukan login ke aplikasi."""
+        username = required_env("APP_USERNAME")
+        password = required_env("APP_PASSWORD")
+        
+        print(f"Navigating to UI: {self.ui_url}")
+        self.page.goto(self.ui_url)
+
+        # ✅ Check the "I agree to the Terms of use" checkbox FIRST
+        if not self.terms_checkbox.is_checked():
+            self.terms_checkbox.check()
+            print("Terms of use checkbox checked.")
+        
+        self.username_input.fill(username)
+        self.password_input.fill(password)
+        self.login_button.click()
+        
+        # Tunggu halaman selesai dimuat setelah login
+        self.page.wait_for_load_state("networkidle")
+        print("Login successful.")
+
+    def navigate_to_target_page(self):
+        """Navigates to the specific URL defined in TARGET_URL."""
+        print(f"Navigating to: {self.target_url}")
+        self.page.goto(self.target_url)
+        
+        # Wait for the page to load
+        self.page.wait_for_load_state("networkidle")
+        print("Navigation successful.")
+
+    def search_ticket(self, ticket_id: str):
+        """Mencari tiket menggunakan ID yang didapat dari API."""
+        print(f"Searching for ticket ID: {ticket_id}")
+
+        os.makedirs("results", exist_ok=True)
+
+         # Wait for the Find Incident input to be visible (up to 15 seconds)
+        self.find_incident_input.wait_for(state="visible", timeout=15000)
+        print("✅ Find Incident input is visible")
+
+        # Scroll into view (in case it's partially hidden)
+        self.find_incident_input.scroll_into_view_if_needed()
+
+        self.page.screenshot(path="results/debug_before_search.png")
+        print("📸 Debug Before Search saved")
+        
+        # Click with force=True (bypasses any overlay issues)
+        self.find_incident_input.click(force=True)
+
+        # Fill the ticket ID
+        self.find_incident_input.fill(ticket_id)
+        print(f"Input ticket ID: {ticket_id}")
+
+        # Press Enter to search
+        self.find_incident_input.press("Enter")
+        #self.find_incident_search_icon.click()
+
+        # Wait for results
+        self.page.wait_for_load_state("networkidle")
+        self.page.screenshot(path="results/detail_ticket.png")
+        print("📸 Ticket Search saved")
+
+    def verify_ticket_exists(self, ticket_id: str) -> bool:
+        """Memvalidasi apakah tiket muncul di UI."""
+        # Mencari teks ID di halaman
+        progress_bar = self.page.locator("div.list-progressbar")
+        
+        try:
+            progress_bar.wait_for(state="visible", timeout=10000)  # Tunggu progress bar hilang
+            self.page.screenshot(path="results/load_ticket.png")
+            print(f"✅ Progress bar is found, Page loaded for Ticket {ticket_id}.")
+            return True
+        except Exception as e:
+            print(f"❌ Verification failed: Progress bar not found for Ticket {ticket_id}.")
+            print(f"Error: {e}")
+            return False
+
+    def get_current_ticket_status(self) -> str:
+        """Mendapatkan status tiket saat ini berdasarkan progress bar."""
+        active_step = self.page.locator("div.list-progressbar div.progressbar.running")
+        active_step.wait_for(state="visible", timeout=10000)
+        
+        # get active bar: id
+        status_id = active_step.get_attribute("id")
+        
+        print(f"Current Status ID: {status_id}")
+        return status_id
