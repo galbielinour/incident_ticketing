@@ -38,6 +38,8 @@ class TicketPage:
         
         # Tunggu halaman selesai dimuat setelah login
         self.page.wait_for_load_state("networkidle")
+        os.makedirs("results", exist_ok=True)
+        self.page.screenshot(path="results/login.png")
         print("Login successful.")
 
     def navigate_to_target_page(self):
@@ -106,3 +108,103 @@ class TicketPage:
         
         print(f"Current Status ID: {status_id}")
         return status_id
+
+    def take_ownership(self) -> bool:
+        print("Clicking Take Ownership button...")
+        self.page.locator("#takeOwnerShip").click()
+
+        error_message = self.page.locator("div.vex-dialog-message:has-text('Owner is same!')")
+        if error_message.count() > 0:
+            self.page.screenshot(path="results/to_owner_is_same.png")
+            print("⚠️ Popup detected: 'Owner is same!'")
+            ok_button = self.page.locator("div.vex-dialog-buttons button:has-text('OK')")
+            ok_button.click()
+            
+            self.page.screenshot(path="results/take_ownership.png")
+            print("Popup closed. Ownership was not changed.")
+            return False
+        else:
+            self.page.screenshot(path="results/take_ownership.png")
+            print("✅ Ownership taken successfully (no error popup).")
+            self.page.wait_for_load_state("networkidle")
+            return True
+
+    def action_status_to_analysis(self):
+        print("Action to status 'Analysis'...")
+        self.page.locator("#ticketAction").click()
+        self.page.locator("#send_to_analysis").click()
+        self.page.wait_for_load_state("networkidle")
+
+        self.page.screenshot(path="results/action_status_to_analysis.png")
+        print("📸 Action for 'Analysis' completed.")
+
+    def get_customer_segment(self) -> str:
+        segment_text = self.page.locator("#customer_segment").text_content()
+        return segment_text.strip() 
+
+    def action_status_resolved(self):
+        print("Action to status 'Resolved'...")
+        self.page.locator("#ticketAction").click()
+        self.page.locator("#resolve_ticket").click()
+        self.page.wait_for_load_state("networkidle")
+
+        self.page.screenshot(path="results/action_status_to_resolved.png")
+        print("📸 Action for 'Resolved' completed.")
+
+    def select_actual_solution(self):
+        print("Selecting Actual Solution")
+        self.page.locator("#btnActualSolution").click()
+
+        table_locator = self.page.locator("#getActsollList")
+        first_data_row = table_locator.locator("tbody tr").first
+        first_data_row.wait_for(state="visible", timeout=10000)
+        print("Table loaded. Clicking the first row...")
+        first_data_row.click()
+
+        self.page.wait_for_load_state("networkidle")
+        self.page.screenshot(path="results/select_actual_solution.png")
+        print("📸 Actual Solution selected.")
+
+    def select_incident_domain(self):
+        print("Selecting Incident Domain")
+        self.page.locator("#btnIncidentDomain").click()
+
+        table_locator = self.page.locator("#popupListIncidentDomain")
+        first_data_row = table_locator.locator("tbody tr").first
+        first_data_row.wait_for(state="visible", timeout=10000)
+        print("Table loaded. Clicking the first row...")
+        first_data_row.click()
+
+        self.page.wait_for_load_state("networkidle")
+        self.page.screenshot(path="results/select_incident_domain.png")
+        print("📸 Incident Domain selected.")
+
+    def resolve_ticket_workflow(self):
+        print("Starting Resolve Ticket Workflow...")
+
+        self.select_actual_solution()
+
+        exempt_segments = os.getenv("EXEMPT_SEGMENTS", "").split(",")
+        segment = self.get_customer_segment()
+        print(f"Detected Customer Segment: '{segment}'")
+
+        if segment not in exempt_segments:
+            print("Segment bukan Retail. Incident Domain adalah mandatory.")
+            self.select_incident_domain()
+        else:
+            print("Segment adalah Retail. Incident Domain tidak mandatory, skip.")
+
+        self.action_status_resolved()
+
+    def process_next_action(self):
+        status = self.get_current_ticket_status()
+        
+        if status == "draft":
+            self.action_status_to_analysis()
+            
+        elif status == "analysis":
+            self.resolve_ticket_workflow()
+            
+        else:
+            print(f"No action defined for status: {status}")
+        
