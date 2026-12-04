@@ -197,6 +197,7 @@ class TicketPage:
         self.action_status_resolved()
 
     def process_next_action(self):
+        #flow based on current status
         status = self.get_current_ticket_status()
         
         if status == "draft":
