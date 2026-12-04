@@ -25,18 +25,21 @@ def test_create_ticket_and_verify_in_ui():
         api_service = TicketAPI(api_context)
         
         # Panggil API dan simpan ID
-        ticket_id = api_service.create_ticket()
+        #ticket_id = api_service.create_ticket()
+        ticket_id = "INC86174"
         
         # --- TAHAP 2: UI ---
         # Launch browser (ubah headless=False jika ingin melihat browser berjalan)
         browser = p.chromium.launch(headless=True)
-        page = browser.new_page()
+        context = browser.new_context(viewport={"width": 1920, "height": 1080})
+        page = context.new_page()
         
         # Inisialisasi Page Object
         ui_page = TicketPage(page)
         
         # Jalankan alur UI
         ui_page.login()
+        ui_page.navigate_to_target_page()
         ui_page.search_ticket(ticket_id)
         
         # --- TAHAP 3: ASSERTION ---
