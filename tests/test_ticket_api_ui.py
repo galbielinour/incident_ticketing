@@ -42,7 +42,6 @@ def test_create_ticket_and_verify_in_ui():
         
         assert ui_page.verify_ticket_exists(ticket_id), f"Tiket {ticket_id} tidak ditemukan di UI!"
 
-        #flow status but not yet loop
         ui_page.process_next_action()
         
         browser.close()

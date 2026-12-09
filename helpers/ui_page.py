@@ -1,4 +1,5 @@
 import os
+import re
 from playwright.sync_api import Page
 from .utils import required_env
 
@@ -109,7 +110,7 @@ class TicketPage:
         print(f"Current Status ID: {status_id}")
         return status_id
 
-    def take_ownership(self) -> bool:
+    def take_ownership(self):
         print("Clicking Take Ownership button...")
         self.page.locator("#takeOwnerShip").click()
 
@@ -130,9 +131,13 @@ class TicketPage:
             return True
 
     def action_status_to_analysis(self):
+        self.take_ownership()
         print("Action to status 'Analysis'...")
         self.page.locator("#ticketAction").click()
         self.page.locator("#send_to_analysis").click()
+        self.page.get_by_role("button", name="Ok").click()
+        self.page.screenshot(path="results/klik_ok_draft.png")
+
         self.page.wait_for_load_state("networkidle")
 
         self.page.screenshot(path="results/action_status_to_analysis.png")
@@ -143,9 +148,11 @@ class TicketPage:
         return segment_text.strip() 
 
     def action_status_resolved(self):
+        self.take_ownership()
         print("Action to status 'Resolved'...")
         self.page.locator("#ticketAction").click()
         self.page.locator("#resolve_ticket").click()
+        self.page.get_by_role("button", name="Ok").click()
         self.page.wait_for_load_state("networkidle")
 
         self.page.screenshot(path="results/action_status_to_resolved.png")
@@ -154,12 +161,17 @@ class TicketPage:
     def select_actual_solution(self):
         print("Selecting Actual Solution")
         self.page.locator("#btnActualSolution").click()
+        self.page.wait_for_load_state("networkidle", timeout=15000)
 
-        table_locator = self.page.locator("#getActsollList")
-        first_data_row = table_locator.locator("tbody tr").first
-        first_data_row.wait_for(state="visible", timeout=10000)
-        print("Table loaded. Clicking the first row...")
-        first_data_row.click()
+        popup_frame = self.page.frame_locator('iframe[src*="popupGetActsolList"]')
+        table_locator = popup_frame.locator("#getActsolList")
+        table_locator.wait_for(state="visible", timeout=10000)
+
+        first_link = table_locator.locator("a.custSegment-list").first
+        first_link.wait_for(state="visible", timeout=10000)
+        self.page.screenshot(path="results/click_first_actsol.png")
+        print("Table loaded. Clicking the first Classification Code link...")
+        first_link.click()
 
         self.page.wait_for_load_state("networkidle")
         self.page.screenshot(path="results/select_actual_solution.png")
@@ -168,13 +180,22 @@ class TicketPage:
     def select_incident_domain(self):
         print("Selecting Incident Domain")
         self.page.locator("#btnIncidentDomain").click()
+        self.page.wait_for_load_state("networkidle", timeout=15000)
 
-        table_locator = self.page.locator("#popupListIncidentDomain")
-        first_data_row = table_locator.locator("tbody tr").first
-        first_data_row.wait_for(state="visible", timeout=10000)
-        print("Table loaded. Clicking the first row...")
-        first_data_row.click()
+        popup_frame = self.page.frame_locator('iframe[src*="popupListIncidentDomain"]')
+        popup_frame.locator("body").wait_for(state="visible", timeout=15000)
+        self.page.wait_for_load_state("networkidle")
+        
+        table_locator = popup_frame.locator("table#popupListIncidentDomain")
+        table_locator.wait_for(state="visible", timeout=10000)
 
+        first_link = popup_frame.locator("a.incidentDomain-list").first
+        first_link.wait_for(state="visible", timeout=10000)
+
+        self.page.screenshot(path="results/click_first_incident_domain.png")
+        print("Table loaded. Clicking the first Classification Code link...")
+        first_link.click()
+        
         self.page.wait_for_load_state("networkidle")
         self.page.screenshot(path="results/select_incident_domain.png")
         print("📸 Incident Domain selected.")
@@ -197,7 +218,6 @@ class TicketPage:
         self.action_status_resolved()
 
     def process_next_action(self):
-        #flow based on current status
         status = self.get_current_ticket_status()
         
         if status == "draft":
