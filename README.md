@@ -152,3 +152,46 @@ flowchart TD
     P8 -->|"Failed"| P10
 ```
 
+### 📋 Level 2 Ticket Workflow Decision Table
+
+This document outlines the business rules for ticket classification, resolution, and closure based on Customer Type and Asset Status.
+
+#### Decision Table: Classification & Creation (CRT)
+
+These rules determine the initial system actions when a ticket is created or classified.
+
+| Rule ID | Classification | Customer Type | Asset Status / Action | System Action |
+| :--- | :--- | :--- | :--- | :--- |
+| **CRT-01** | FISIK (Physical) | Retail | Book Schedule + Generate Workorder | Complete WO + Resolve + Close |
+| **CRT-02** | FISIK (Physical) | Enterprise | Generate Workorder | Complete WO + Resolve + Close |
+| **CRT-03** | LOGIC (Logical) | Retail | Skip WO/Scheduling | Resolve + Close |
+| **CRT-04** | LOGIC (Logical) | Enterprise | Skip WO/Scheduling | Resolve + Close |
+
+#### Resolution & Closure Rules (RES)
+
+These rules define the allowed status transitions and mandatory fields required to move a ticket forward.
+
+| Rule ID | Customer Type | Current Status | Requested Status | Additional Condition | Action |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **RES-01** | Retail | Draft | Analysis | - | Allow Status Change |
+| **RES-02** | Retail | Analysis | Resolve | Insert Actual Solution | Allow Status Change |
+| **RES-03** | Enterprise | Draft | Resolve | Insert Actual Solution <br> Insert Incident Domain | Allow Status Change |
+| **RES-04** | Retail | Backend | Resolve | WO Completed/Canceled <br> Insert Actual Solution | Allow Status Change |
+| **RES-05** | Enterprise | Backend | Resolve | WO Completed/Canceled <br> Insert Actual Solution <br> Insert Incident Domain | Allow Status Change |
+| **RES-06** | Retail/Enterprise | Resolve | Closed | - | Allow Status Change |
+
+---
+
+## 🔄 Workflow Logic Summary
+
+### 🟢 Physical (FISIK) Tickets
+1. **Retail:** Requires scheduling and a Work Order (WO). The ticket moves through `Backend` (waiting for WO) → `Resolve` → `Close`.
+2. **Enterprise:** Requires a Work Order but skips scheduling. Moves through `Backend` (waiting for WO) → `Resolve` → `Close`.
+
+### 🔵 Logical (LOGIC) Tickets
+1. **Both Retail & Enterprise:** Skips Work Orders entirely.
+2. Can move directly from `Draft` to `Resolve` (fast track) or `Analysis` depending on the specific rule configuration, then moves through `Close`.
+
+### ⚠️ Mandatory Fields
+* **Actual Solution:** Required for all resolutions.
+* **Incident Domain:** Specifically required for **Enterprise** tickets (Rule RES-03, RES-05).
