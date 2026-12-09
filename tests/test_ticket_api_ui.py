@@ -26,7 +26,7 @@ def test_create_ticket_and_verify_in_ui():
         
         # Panggil API dan simpan ID
         #ticket_id = api_service.create_ticket()
-        ticket_id = "INC86173"
+        ticket_id = "INC86174"
         
         # --- Login and Find Ticket UI ---
         # Launch browser (ubah headless=False jika ingin melihat browser berjalan)
@@ -42,7 +42,8 @@ def test_create_ticket_and_verify_in_ui():
         
         assert ui_page.verify_ticket_exists(ticket_id), f"Tiket {ticket_id} tidak ditemukan di UI!"
 
-        ui_page.process_next_action()
+        #ui_page.process_next_action()
+        ui_page.process_ticket_until_closed()
         
         browser.close()
         api_context.dispose()

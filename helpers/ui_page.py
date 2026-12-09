@@ -112,7 +112,8 @@ class TicketPage:
 
     def take_ownership(self):
         print("Clicking Take Ownership button...")
-        self.page.locator("#takeOwnerShip").click()
+        self.page.locator("button#takeOwnerShip").click()
+        self.page.wait_for_load_state("networkidle")
 
         error_message = self.page.locator("div.vex-dialog-message:has-text('Owner is same!')")
         if error_message.count() > 0:
@@ -134,7 +135,7 @@ class TicketPage:
         self.take_ownership()
         print("Action to status 'Analysis'...")
         self.page.locator("#ticketAction").click()
-        self.page.locator("#send_to_analysis").click()
+        self.page.locator("label", has_text="SEND TO TIER 2 (ANALYSIS)").click()
         self.page.get_by_role("button", name="Ok").click()
         self.page.screenshot(path="results/klik_ok_draft.png")
 
@@ -144,19 +145,32 @@ class TicketPage:
         print("📸 Action for 'Analysis' completed.")
 
     def get_customer_segment(self) -> str:
-        segment_text = self.page.locator("#customer_segment").text_content()
-        return segment_text.strip() 
+        segment_text = self.page.locator("#customer_segment").input_value()
+        if segment_text:
+            return segment_text.strip()
+        return "" 
 
     def action_status_resolved(self):
         self.take_ownership()
         print("Action to status 'Resolved'...")
         self.page.locator("#ticketAction").click()
-        self.page.locator("#resolve_ticket").click()
+        self.page.locator("label", has_text="RESOLVED").click()
         self.page.get_by_role("button", name="Ok").click()
         self.page.wait_for_load_state("networkidle")
 
         self.page.screenshot(path="results/action_status_to_resolved.png")
         print("📸 Action for 'Resolved' completed.")
+
+    def action_status_to_close(self):
+        self.take_ownership()
+        print("Action to status 'Closed'...")
+        self.page.locator("#ticketAction").click()
+        self.page.get_by_text("CLOSED", exact=True).click()
+        self.page.get_by_role("button", name="Ok").click()
+        self.page.wait_for_load_state("networkidle")
+
+        self.page.screenshot(path="results/action_status_to_closed.png")
+        print("📸 Action for 'Closed' completed.")
 
     def select_actual_solution(self):
         print("Selecting Actual Solution")
@@ -225,7 +239,33 @@ class TicketPage:
             
         elif status == "analysis":
             self.resolve_ticket_workflow()
+
+        elif status in ["salamsim", "mediacare"]:
+            self.action_status_to_close()
             
         else:
             print(f"No action defined for status: {status}")
+
+    def process_ticket_until_closed(self):
+        print("🚀 Starting full ticket workflow...")
         
+        # Safety limit to prevent infinite loops if something gets stuck
+        max_steps = 10 
+        
+        for i in range(max_steps):
+            # Get current status
+            status = self.get_current_ticket_status()
+            print(f"Step {i+1}: Current status is '{status}'")
+            
+            # Check if we are done (Adjust "closed" to match your actual final status string)
+            if status.lower() in ["closed"]:
+                print("✅ Ticket workflow completed!")
+                break
+                
+            # Perform the next action based on status
+            self.process_next_action()
+            
+            # IMPORTANT: Reload or wait for the page to update the status
+            self.page.reload()
+            self.page.wait_for_load_state("networkidle")
+            
