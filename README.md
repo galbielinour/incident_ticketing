@@ -182,16 +182,16 @@ These rules define the allowed status transitions and mandatory fields required 
 
 ---
 
-## 🔄 Workflow Logic Summary
+### 🔄 Workflow Logic Summary
 
-### 🟢 Physical (FISIK) Tickets
+#### 🟢 Physical (FISIK) Tickets
 1. **Retail:** Requires scheduling and a Work Order (WO). The ticket moves through `Backend` (waiting for WO) → `Resolve` → `Close`.
 2. **Enterprise:** Requires a Work Order but skips scheduling. Moves through `Backend` (waiting for WO) → `Resolve` → `Close`.
 
-### 🔵 Logical (LOGIC) Tickets
+#### 🔵 Logical (LOGIC) Tickets
 1. **Both Retail & Enterprise:** Skips Work Orders entirely.
 2. Can move directly from `Draft` to `Resolve` (fast track) or `Analysis` depending on the specific rule configuration, then moves through `Close`.
 
-### ⚠️ Mandatory Fields
+#### ⚠️ Mandatory Fields
 * **Actual Solution:** Required for all resolutions.
 * **Incident Domain:** Specifically required for **Enterprise** tickets (Rule RES-03, RES-05).
