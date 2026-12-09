@@ -25,8 +25,8 @@ def test_create_ticket_and_verify_in_ui():
         api_service = TicketAPI(api_context)
         
         # Panggil API dan simpan ID
-        #ticket_id = api_service.create_ticket()
-        ticket_id = "INC86174"
+        ticket_id = api_service.create_ticket()
+        #ticket_id = "" # Ganti dengan ID tiket yang valid jika ingin menguji UI tanpa membuat tiket baru
         
         # --- Login and Find Ticket UI ---
         # Launch browser (ubah headless=False jika ingin melihat browser berjalan)
