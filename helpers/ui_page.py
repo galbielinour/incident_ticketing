@@ -50,6 +50,7 @@ class TicketPage:
         
         # Wait for the page to load
         self.page.wait_for_load_state("networkidle")
+        self.page.screenshot(path="results/navigate_to_welcome.png")
         print("Navigation successful.")
 
     def search_ticket(self, ticket_id: str):
@@ -231,6 +232,38 @@ class TicketPage:
 
         self.action_status_resolved()
 
+    def get_workorder_status(self) -> str | None:
+        """Return the status of the first Workorder (e.g. 'ASSIGNED'), or None if no WO."""
+        status_cells = self.page.locator('[id*="work_order_form_status"]')
+        if status_cells.count() == 0:
+            return None
+        # ^...$ exact match so 'UNASSIGNED' never leaks as 'ASSIGNED'
+        raw = status_cells.first.inner_text()
+        return raw.strip().upper()
+
+    def reject_workorder(self):
+        self.take_ownership()
+        print("Starting Reject Workorder...")
+
+        assigned_row = self.page.locator("tr").filter(has_text="ASSIGNED").first
+        edit_button = assigned_row.locator("a.grid-action-edit")
+        edit_button.wait_for(state="visible", timeout=10000)
+        edit_button.click()
+        self.page.screenshot(path="results/edit_workorder.png")
+         
+        status_dropdown = self.page.locator('select[name="status_wo_number"]')
+        status_dropdown.wait_for(state="visible", timeout=10000)
+        status_dropdown.click()
+        self.page.screenshot(path="results/select_workorder_status.png")
+
+        canceled_option = self.page.locator('text=CANCELED')
+        canceled_option.wait_for(state="visible", timeout=5000)
+        canceled_option.click()
+        self.page.screenshot(path="results/select_canceled_option.png")
+
+        self.page.locator("button#btnSaveAct").click()
+        self.page.screenshot(path="results/save_workorder.png")
+
     def process_next_action(self):
         status = self.get_current_ticket_status()
         
@@ -242,9 +275,25 @@ class TicketPage:
 
         elif status in ["salamsim", "mediacare"]:
             self.action_status_to_close()
-            
-        else:
-            print(f"No action defined for status: {status}")
+
+        elif status == "backend":
+            wo_status = self.get_workorder_status()
+
+            if wo_status is None:
+                raise RuntimeError("Backend status but no Workorder found.")
+
+            elif wo_status == "ASSIGNED":
+                # ---- A: WO still open → satisfy the RES-04/05 condition first ----
+                print("WO is ASSIGNED → completing/cancelling the Workorder...")
+                self.reject_workorder()        # your existing method, e.g. mark WO Done/Cancel
+
+            elif wo_status in ("COMPLETED", "CANCELED"):
+                # ---- B: WO condition met → allowed to move Backend → Resolve ----
+                print(f"WO is {wo_status} → proceeding to Resolve...")
+                self.resolve_ticket_workflow()
+
+            else:
+                raise RuntimeError(f"Unexpected WO status: {wo_status}")
 
     def process_ticket_until_closed(self):
         print("🚀 Starting full ticket workflow...")
